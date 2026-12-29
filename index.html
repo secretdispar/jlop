@@ -375,7 +375,8 @@ V.absen=async()=>{
   const h=await api('home');let off=h.serverEpochMs-Date.now(),t=h.today||{},busy=false;
   const BLN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
   const d=h.tanggal.split('-'),tgl=`${h.hari}, ${+d[2]} ${BLN[+d[1]-1]} ${d[0]}`;
-  const lastShift=()=>{try{return localStorage.getItem('shift')||''}catch(e){return ''}};
+  const hmm=x=>{const q=x.split(':');return +q[0]*60+ +q[1]};
+  const pickShift=(list,ts)=>{const n=hmm(ts);let best=null,bd=1e9;list.forEach(x=>{const d0=Math.abs(n-hmm(x.JamMasuk)),d=Math.min(d0,1440-d0);if(d<bd){bd=d;best=x}});return best};
   const say=(m,c)=>{const e=$('#msg');if(!e)return;e.className=c||'';e.textContent=m};
   const gp=x=>{const e=$('#gp');if(e)e.innerHTML=x};
   const refresh=async()=>{
@@ -393,9 +394,8 @@ V.absen=async()=>{
   };
   const act=async a=>{
     if(busy)return;
-    if(a==='checkIn'&&$('#sf')&&!$('#sf').value){say('Pilih shift kerja terlebih dahulu.','bad');return}
     busy=true;say('Mengambil lokasi…');
-    try{const p=await getPos();if(a==='checkIn'&&$('#sf'))p.shiftId=$('#sf').value;say('Mengirim…');const r=await api(a,p);await V.absen();const e=$('#msg');if(e){e.className='ok';e.textContent=r.message}}
+    try{const p=await getPos();say('Mengirim…');const r=await api(a,p);await V.absen();const e=$('#msg');if(e){e.className='ok';e.textContent=r.message}}
     catch(e){say(e.message,'bad')}
     busy=false;
   };
@@ -414,16 +414,15 @@ V.absen=async()=>{
     <div class="two"><div class="box"><span class="mut">Presensi Masuk</span><b class="mono">${esc(cur.JamMasuk||'--:--:--')}</b>${tagM}</div>
       <div class="box"><span class="mut">Presensi Pulang</span><b class="mono">${esc(cur.JamPulang||'--:--:--')}</b>${tagP}</div></div>
     <div class="card"><div class="gh"><h3>${ic('gps')} Verifikasi Lokasi GPS Kantor</h3><button class="btn g s" id="bc">Segarkan GPS</button></div>
-      <div id="gp" class="gp"></div>${h.shifts&&h.shifts.length&&!cur.JamMasuk&&h.isWorkday?`<div class="sh"><label for="sf">Pilih shift kerja hari ini</label><select id="sf"><option value="">— Pilih shift —</option>${h.shifts.map(x=>`<option value="${esc(x.ShiftID)}"${x.ShiftID===lastShift()?' selected':''}>${esc(x.Nama)} (${esc(x.JamMasuk)}–${esc(x.JamPulang)})</option>`).join('')}</select></div>`:''}<div id="msg" class="hide"></div>
+      <div id="gp" class="gp"></div>${h.shifts&&h.shifts.length&&!cur.JamMasuk&&h.isWorkday?'<div class="note" id="shinfo"></div>':''}<div id="msg" class="hide"></div>
       <div class="two"><button class="btn big" id="bi"${!h.isWorkday||pend||cur.JamMasuk?' disabled':''}>Absen Masuk</button>
       <button class="btn big" id="bo"${(!h.isWorkday&&!pend)||!cur.JamMasuk||cur.JamPulang?' disabled':''}>Absen Pulang</button></div></div></div>`;
-    const tick=()=>{const e=$('#ck');if(e)e.textContent=new Date(Date.now()+off).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour12:false}).replace(/\./g,':')};
+    const tick=()=>{const e=$('#ck');if(!e)return;
+      const ts=new Date(Date.now()+off).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour12:false}).replace(/\./g,':');e.textContent=ts;
+      const si=$('#shinfo');if(si){const x=pickShift(h.shifts,ts);if(x){
+        si.textContent='Shift otomatis: '+x.Nama+' ('+x.JamMasuk+'–'+x.JamPulang+')'+(x.JamPulang<x.JamMasuk?' · lintas hari':'');
+        $('#mj').textContent=x.JamMasuk;$('#mp').textContent=x.JamPulang;$('#mt').textContent=x.ToleransiMenit?` (Toleransi ${x.ToleransiMenit}m)`:''}}};
     tick();TIMER=setInterval(tick,1000);
-    const sf=$('#sf');
-    if(sf){const upd=()=>{const x=h.shifts.find(y=>y.ShiftID===sf.value);
-      $('#mj').textContent=x?x.JamMasuk:h.jamMasuk;$('#mp').textContent=x?x.JamPulang:h.jamPulang;
-      const tl=x?x.ToleransiMenit:h.toleransiMenit;$('#mt').textContent=tl?` (Toleransi ${tl}m)`:'';
-      try{localStorage.setItem('shift',sf.value)}catch(e){}};sf.onchange=upd;upd()}
     $('#bi').onclick=()=>act('checkIn');$('#bo').onclick=()=>act('checkOut');$('#bc').onclick=refresh;
     refresh();
   };
@@ -591,7 +590,7 @@ V.kerjaA=async()=>{
 
 V.shift=async()=>{
   $('#main').innerHTML=`<div class="card"><div class="row"><button class="btn" id="add">+ Tambah shift</button></div>
-  <p class="mut" style="font-size:13px;margin-top:0">Pegawai memilih salah satu shift aktif saat absen masuk. Terlambat dan pulang cepat dihitung dari jam shift yang dipilih. Jika belum ada shift aktif, dipakai jam kerja default di menu Pengaturan. Untuk shift malam, isi jam pulang lebih kecil dari jam masuk (mis. 22:00 sampai 06:00); absen pulang boleh dilakukan keesokan harinya.</p><div id="o"></div></div>`;
+  <p class="mut" style="font-size:13px;margin-top:0">Shift dipilih otomatis saat pegawai absen masuk: shift yang jam masuknya paling dekat dengan waktu absen. Terlambat dan pulang cepat dihitung dari jam shift tersebut. Jika belum ada shift aktif, dipakai jam kerja default di menu Pengaturan. Untuk shift malam, isi jam pulang lebih kecil dari jam masuk (mis. 22:00 sampai 06:00); absen pulang boleh dilakukan keesokan harinya.</p><div id="o"></div></div>`;
   const edit=p=>form(p?'Ubah shift':'Tambah shift',[
     {k:'nama',l:'Nama shift (mis. Shift 1 / Pagi)',v:p&&p.Nama},
     {k:'jamMasuk',l:'Jam masuk',t:'time',v:p?p.JamMasuk:'07:30'},
