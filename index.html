@@ -7,7 +7,7 @@
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Absensi JLOP">
+<meta name="apple-mobile-web-app-title" content="Absensi PPPK">
 <script>(function(){var t=null;try{t=localStorage.getItem('tema')}catch(e){}
 if(t!=='dark'&&t!=='light')t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';
 document.documentElement.setAttribute('data-theme',t)})();</script>
@@ -395,26 +395,28 @@ V.absen=async()=>{
     if(busy)return;
     if(a==='checkIn'&&$('#sf')&&!$('#sf').value){say('Pilih shift kerja terlebih dahulu.','bad');return}
     busy=true;say('Mengambil lokasi…');
-    try{const p=await getPos();if(a==='checkIn'&&$('#sf'))p.shiftId=$('#sf').value;say('Mengirim…');const r=await api(a,p);t=r.absensi;draw();say(r.message,'ok')}
+    try{const p=await getPos();if(a==='checkIn'&&$('#sf'))p.shiftId=$('#sf').value;say('Mengirim…');const r=await api(a,p);await V.absen();const e=$('#msg');if(e){e.className='ok';e.textContent=r.message}}
     catch(e){say(e.message,'bad')}
     busy=false;
   };
   const draw=()=>{
     clearInterval(TIMER);
-    const sj=t.ShiftMasuk||h.jamMasuk,spl=t.ShiftPulang||h.jamPulang,stl=t.ShiftMasuk?(+t.ShiftToleransi||0):h.toleransiMenit;
-    const tagM=t.JamMasuk?stTag(t.StatusMasuk):'<span class="tag">Belum Absen</span>';
-    const tagP=t.JamPulang?(t.StatusPulang==='Pulang Cepat'?'<span class="tag warn">Pulang Cepat</span>':'<span class="tag blue">Sudah Pulang</span>'):'<span class="tag">Belum Pulang</span>';
+    const pend=!t.JamMasuk&&h.openOvernight,cur=pend?h.openOvernight:t;
+    const sj=cur.ShiftMasuk||h.jamMasuk,spl=cur.ShiftPulang||h.jamPulang,stl=cur.ShiftMasuk?(+cur.ShiftToleransi||0):h.toleransiMenit;
+    const tagM=cur.JamMasuk?stTag(cur.StatusMasuk):'<span class="tag">Belum Absen</span>';
+    const tagP=cur.JamPulang?(cur.StatusPulang==='Pulang Cepat'?'<span class="tag warn">Pulang Cepat</span>':'<span class="tag blue">Sudah Pulang</span>'):'<span class="tag">Belum Pulang</span>';
     $('#main').innerHTML=`<div class="wrap">
     <div class="hero"><span class="chip">${ic('absen')} Waktu Indonesia Barat (WIB)</span><div class="bigclock" id="ck"></div><div class="hdate">${esc(tgl)}</div>
-      <div class="hmeta"><span>${t.ShiftNama?esc(t.ShiftNama)+' · ':''}Jam Masuk: <b id="mj">${esc(sj)}</b> WIB<span id="mt">${stl?` (Toleransi ${stl}m)`:''}</span></span><i></i><span>Jam Pulang: <b id="mp">${esc(spl)}</b> WIB</span></div></div>
+      <div class="hmeta"><span>${cur.ShiftNama?esc(cur.ShiftNama)+' · ':''}Jam Masuk: <b id="mj">${esc(sj)}</b> WIB<span id="mt">${stl?` (Toleransi ${stl}m)`:''}</span></span><i></i><span>Jam Pulang: <b id="mp">${esc(spl)}</b> WIB</span></div></div>
     ${h.dinasLuar?`<div class="note ok">Dinas luar hari ini: ${esc(h.dinasLuar.tujuan)}. Absen dapat dilakukan dari lokasi mana pun; koordinat tetap dicatat.</div>`:''}
     ${!h.isWorkday?`<div class="note">${h.holiday?'Hari ini libur: '+esc(h.holiday):'Hari ini bukan hari kerja.'}</div>`:''}
-    <div class="two"><div class="box"><span class="mut">Presensi Masuk</span><b class="mono">${esc(t.JamMasuk||'--:--:--')}</b>${tagM}</div>
-      <div class="box"><span class="mut">Presensi Pulang</span><b class="mono">${esc(t.JamPulang||'--:--:--')}</b>${tagP}</div></div>
+    ${pend?`<div class="note">Shift malam dari ${esc(cur.Tanggal)} masih berjalan. Lakukan absen pulang.</div>`:''}
+    <div class="two"><div class="box"><span class="mut">Presensi Masuk</span><b class="mono">${esc(cur.JamMasuk||'--:--:--')}</b>${tagM}</div>
+      <div class="box"><span class="mut">Presensi Pulang</span><b class="mono">${esc(cur.JamPulang||'--:--:--')}</b>${tagP}</div></div>
     <div class="card"><div class="gh"><h3>${ic('gps')} Verifikasi Lokasi GPS Kantor</h3><button class="btn g s" id="bc">Segarkan GPS</button></div>
-      <div id="gp" class="gp"></div>${h.shifts&&h.shifts.length&&!t.JamMasuk&&h.isWorkday?`<div class="sh"><label for="sf">Pilih shift kerja hari ini</label><select id="sf"><option value="">— Pilih shift —</option>${h.shifts.map(x=>`<option value="${esc(x.ShiftID)}"${x.ShiftID===lastShift()?' selected':''}>${esc(x.Nama)} (${esc(x.JamMasuk)}–${esc(x.JamPulang)})</option>`).join('')}</select></div>`:''}<div id="msg" class="hide"></div>
-      <div class="two"><button class="btn big" id="bi"${!h.isWorkday||t.JamMasuk?' disabled':''}>Absen Masuk</button>
-      <button class="btn big" id="bo"${!h.isWorkday||!t.JamMasuk||t.JamPulang?' disabled':''}>Absen Pulang</button></div></div></div>`;
+      <div id="gp" class="gp"></div>${h.shifts&&h.shifts.length&&!cur.JamMasuk&&h.isWorkday?`<div class="sh"><label for="sf">Pilih shift kerja hari ini</label><select id="sf"><option value="">— Pilih shift —</option>${h.shifts.map(x=>`<option value="${esc(x.ShiftID)}"${x.ShiftID===lastShift()?' selected':''}>${esc(x.Nama)} (${esc(x.JamMasuk)}–${esc(x.JamPulang)})</option>`).join('')}</select></div>`:''}<div id="msg" class="hide"></div>
+      <div class="two"><button class="btn big" id="bi"${!h.isWorkday||pend||cur.JamMasuk?' disabled':''}>Absen Masuk</button>
+      <button class="btn big" id="bo"${(!h.isWorkday&&!pend)||!cur.JamMasuk||cur.JamPulang?' disabled':''}>Absen Pulang</button></div></div></div>`;
     const tick=()=>{const e=$('#ck');if(e)e.textContent=new Date(Date.now()+off).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour12:false}).replace(/\./g,':')};
     tick();TIMER=setInterval(tick,1000);
     const sf=$('#sf');
@@ -589,7 +591,7 @@ V.kerjaA=async()=>{
 
 V.shift=async()=>{
   $('#main').innerHTML=`<div class="card"><div class="row"><button class="btn" id="add">+ Tambah shift</button></div>
-  <p class="mut" style="font-size:13px;margin-top:0">Pegawai memilih salah satu shift aktif saat absen masuk. Terlambat dan pulang cepat dihitung dari jam shift yang dipilih. Jika belum ada shift aktif, dipakai jam kerja default di menu Pengaturan.</p><div id="o"></div></div>`;
+  <p class="mut" style="font-size:13px;margin-top:0">Pegawai memilih salah satu shift aktif saat absen masuk. Terlambat dan pulang cepat dihitung dari jam shift yang dipilih. Jika belum ada shift aktif, dipakai jam kerja default di menu Pengaturan. Untuk shift malam, isi jam pulang lebih kecil dari jam masuk (mis. 22:00 sampai 06:00); absen pulang boleh dilakukan keesokan harinya.</p><div id="o"></div></div>`;
   const edit=p=>form(p?'Ubah shift':'Tambah shift',[
     {k:'nama',l:'Nama shift (mis. Shift 1 / Pagi)',v:p&&p.Nama},
     {k:'jamMasuk',l:'Jam masuk',t:'time',v:p?p.JamMasuk:'07:30'},
@@ -600,7 +602,7 @@ V.shift=async()=>{
     {k:'statusAktif',l:'Shift aktif',t:'check',v:p?p.StatusAktif:true}],
     async d=>{if(p)d.shiftId=p.ShiftID;await api('saveShift',d);toast('Tersimpan.');load()});
   const load=()=>run(async()=>{const r=await api('listShift');
-    $('#o').innerHTML=tbl(['Shift','Jam masuk','Jam pulang','Toleransi','Berlaku untuk','Status',''],r.rows.map((p,i)=>[esc(p.Nama),p.JamMasuk,p.JamPulang,p.ToleransiMenit+' mnt',esc(p.Bidang||'Semua bidang'),p.StatusAktif?'<span class="tag ok">Aktif</span>':'<span class="tag bad">Nonaktif</span>',
+    $('#o').innerHTML=tbl(['Shift','Jam masuk','Jam pulang','Toleransi','Berlaku untuk','Status',''],r.rows.map((p,i)=>[esc(p.Nama),p.JamMasuk,p.JamPulang+(p.JamPulang<p.JamMasuk?' <span class="tag blue">hari berikutnya</span>':''),p.ToleransiMenit+' mnt',esc(p.Bidang||'Semua bidang'),p.StatusAktif?'<span class="tag ok">Aktif</span>':'<span class="tag bad">Nonaktif</span>',
       `<button class="btn g s" data-a="e" data-i="${i}">Ubah</button> <button class="btn d s" data-a="x" data-i="${i}">Hapus</button>`]),'Belum ada shift. Pegawai memakai jam kerja default.');
     $('#o').onclick=e=>{const a=e.target.dataset.a;if(!a)return;const p=r.rows[e.target.dataset.i];
       if(a==='e')edit(p);
